@@ -1,0 +1,30 @@
+# Gazebo's simulated time -> ROS, so every node can run on sim time
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
+# chaser position + velocity (in the LVLH frame) -> ROS, renamed to a cleaner topic
+- ros_topic_name: "/chaser/odom"
+  gz_topic_name: "/model/chaser/odometry"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  direction: GZ_TO_ROS
+
+
+# policy command (chaser BODY-frame force [N] and torque [N m]) -> the OrbitalDynamics plugin,
+# which holds it until the next one
+- ros_topic_name: "/chaser/cmd"
+  gz_topic_name: "/chaser/cmd"
+  ros_type_name: "geometry_msgs/msg/Wrench"
+  gz_type_name: "gz.msgs.Wrench"
+  direction: ROS_TO_GZ
+
+
+# episode reset: teleport the chaser to a start pose, at rest (OrbitalDynamics plugin)
+- ros_topic_name: "/chaser/reset"
+  gz_topic_name: "/chaser/reset"
+  ros_type_name: "geometry_msgs/msg/Pose"
+  gz_type_name: "gz.msgs.Pose"
+  direction: ROS_TO_GZ

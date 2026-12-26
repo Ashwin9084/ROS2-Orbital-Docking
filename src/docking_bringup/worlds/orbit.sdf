@@ -1,0 +1,109 @@
+<?xml version="1.0"?>
+<!-- Proximity-operations world in the target's LVLH (Hill) frame, matching mj_docking.py:
+     x radial (away from Earth), y along-track, z cross-track. Gravity is off: the orbital
+     (Clohessy-Wiltshire) forces and the frame-rotation torque are added every physics step by
+     the OrbitalDynamics plugin (docking_gz_plugins), as MuJoCo adds them in its passive-force callback. Collisions are off, as in MuJoCo; docking is judged from geometry. -->
+<sdf version="1.9">
+  <world name="orbit">
+    <physics name="10ms" type="ignored">
+      <max_step_size>0.01</max_step_size>
+      <real_time_factor>20.0</real_time_factor>   <!-- 20x faster than wall clock; nodes follow sim time -->
+    </physics>
+    <gravity>0 0 0</gravity>
+    <magnetic_field>0 0 0</magnetic_field>
+    <atmosphere type="adiabatic"/>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>   <!-- set_pose service, for resets -->
+
+    <scene>
+      <ambient>0.35 0.35 0.35 1</ambient>
+      <background>0.02 0.03 0.08 1</background>
+      <grid>false</grid>
+    </scene>
+    <light type="directional" name="sun">
+      <direction>-0.3 0.8 -0.6</direction>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <cast_shadows>false</cast_shadows>
+    </light>
+
+    <!-- TARGET: held still at the LVLH origin (target_spin = 0 in the evaluated agent).
+         1000 kg, 2 m cube, docking port on the -y face. -->
+    <model name="target">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="body">
+        <inertial>
+          <mass>1000</mass>
+          <inertia><ixx>300</ixx><iyy>400</iyy><izz>500</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <visual name="hull">
+          <geometry><box><size>2 2 2</size></box></geometry>
+          <material><diffuse>0.80 0.66 0.30 1</diffuse><ambient>0.80 0.66 0.30 1</ambient></material>
+        </visual>
+        <visual name="panel_px">
+          <pose>2.6 0 0 0 0 0</pose>
+          <geometry><box><size>3.2 1.2 0.04</size></box></geometry>
+          <material><diffuse>0.12 0.25 0.60 1</diffuse><ambient>0.12 0.25 0.60 1</ambient></material>
+        </visual>
+        <visual name="panel_nx">
+          <pose>-2.6 0 0 0 0 0</pose>
+          <geometry><box><size>3.2 1.2 0.04</size></box></geometry>
+          <material><diffuse>0.12 0.25 0.60 1</diffuse><ambient>0.12 0.25 0.60 1</ambient></material>
+        </visual>
+        <visual name="port">  <!-- docking ring on -y: cylinder axis along y -->
+          <pose>0 -1 0 1.5708 0 0</pose>
+          <geometry><cylinder><radius>0.25</radius><length>0.06</length></cylinder></geometry>
+          <material><diffuse>0.90 0.15 0.12 1</diffuse><ambient>0.90 0.15 0.12 1</ambient></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- CHASER: free-flying, 100 kg, 1.0 x 0.8 x 0.8 m box, docking probe on the +x face.
+         Starts 20 m behind the target (along-track), as in the MuJoCo XML. -->
+    <model name="chaser">
+      <pose>0 -20 0 0 0 0</pose>
+      <link name="body">
+        <inertial>
+          <mass>100</mass>
+          <inertia><ixx>10</ixx><iyy>12</iyy><izz>15</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <visual name="hull">
+          <geometry><box><size>1.0 0.8 0.8</size></box></geometry>
+          <material><diffuse>0.85 0.86 0.88 1</diffuse><ambient>0.85 0.86 0.88 1</ambient></material>
+        </visual>
+        <visual name="wing_py">
+          <pose>0 0.85 0 0 0 0</pose>
+          <geometry><box><size>0.6 0.9 0.02</size></box></geometry>
+          <material><diffuse>0.12 0.25 0.60 1</diffuse><ambient>0.12 0.25 0.60 1</ambient></material>
+        </visual>
+        <visual name="wing_ny">
+          <pose>0 -0.85 0 0 0 0</pose>
+          <geometry><box><size>0.6 0.9 0.02</size></box></geometry>
+          <material><diffuse>0.12 0.25 0.60 1</diffuse><ambient>0.12 0.25 0.60 1</ambient></material>
+        </visual>
+        <visual name="port">  <!-- probe on +x: cylinder axis along x -->
+          <pose>0.5 0 0 0 1.5708 0</pose>
+          <geometry><cylinder><radius>0.15</radius><length>0.06</length></cylinder></geometry>
+          <material><diffuse>0.90 0.15 0.12 1</diffuse><ambient>0.90 0.15 0.12 1</ambient></material>
+        </visual>
+      </link>
+      <!-- orbital forces + the commanded body-frame wrench (gz.msgs.Wrench on /chaser/cmd, held) -->
+      <plugin filename="OrbitalDynamics" name="docking::OrbitalDynamics">
+        <link_name>body</link_name>
+        <altitude_m>400000</altitude_m>
+        <cmd_topic>/chaser/cmd</cmd_topic>
+      </plugin>
+      <!-- publishes the chaser's pose and velocity on /model/chaser/odometry
+           (pose in LVLH; twist in the chaser BODY frame, checked) -->
+      <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+        <dimensions>3</dimensions>
+        <odom_frame>lvlh</odom_frame>
+        <robot_base_frame>chaser</robot_base_frame>
+        <odom_publish_frequency>50</odom_publish_frequency>
+      </plugin>
+    </model>
+  </world>
+</sdf>
