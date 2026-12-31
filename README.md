@@ -99,6 +99,29 @@ MuJoCo baseline on the same starts:
 ../Orbital-Inspection-and-Docking-RL/.venv/bin/python scripts/mujoco_eval.py monitor results/mujoco_eval_monitor.csv
 ```
 
+### On ROS 2 Lyrical (Ubuntu 26.04, Gazebo Jetty)
+
+The same code runs on Lyrical: on the same 50 starts it gives the same outcome as Jazzy on 50 of 50 (49 docked, 1 timeout), with the same safety-monitor overrides, docking time within 2 s and fuel within 0.5 %. Install [ROS 2 Lyrical](https://docs.ros.org/en/lyrical/Installation/Ubuntu-Install-Debs.html) (`ros-lyrical-desktop`, `ros-dev-tools`), then Gazebo Jetty with the ROS bridge:
+
+```bash
+sudo apt install ros-lyrical-ros-gz
+```
+
+Lyrical uses Python 3.14, while the agent's repo pins 3.12. So the nodes get their own environment, on the system Python, with CPU PyTorch, and the agent's code is added by path:
+
+```bash
+cd ROS2-Orbital-Docking
+uv venv --python /usr/bin/python3.14 --system-site-packages .venv
+VIRTUAL_ENV=$PWD/.venv uv pip install --index-url https://download.pytorch.org/whl/cpu \
+    --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match \
+    torch "gymnasium[mujoco]" scipy pyyaml numpy cvxpy pytest
+echo "$(cd ../Orbital-Inspection-and-Docking-RL && pwd)/src" > .venv/lib/python3.14/site-packages/rl_docking_src.pth
+source /opt/ros/lyrical/setup.bash
+colcon build --symlink-install
+```
+
+Then run the four terminals as above, sourcing `/opt/ros/lyrical/setup.bash` and `install/setup.bash`, with `.venv/bin/python` in place of `python3` and of the agent repo's Python.
+
 ## Caveats
 
 - **The target is held still**, as in the evaluated agent; contact is judged from geometry, with collisions off in both simulators.
