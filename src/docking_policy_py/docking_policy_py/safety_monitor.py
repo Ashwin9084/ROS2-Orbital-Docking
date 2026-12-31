@@ -58,7 +58,7 @@ class SafetyMonitor(Node):
             out.force.x, out.force.y, out.force.z = map(float, f)
             out.torque = raw.torque
             self.overrides += 1
-            self.get_logger().warn(f"OVERRIDE ({hard}): braking")
+            self.get_logger().warning(f"OVERRIDE ({hard}): braking")
         self.pub.publish(out)
         self.status.publish(String(data=f"hard={hard or 'ok'} soft={','.join(soft) or 'ok'} "
                                         f"overrides={self.overrides}"))
